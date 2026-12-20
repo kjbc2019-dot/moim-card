@@ -29,9 +29,10 @@ h1+p{margin-top:10px;color:var(--sub)}
 /* 카드 */
 #play{flex:1;display:flex;flex-direction:column;align-items:center}
 .bar{width:100%;display:grid;grid-template-columns:72px 1fr 72px;align-items:center;min-height:44px;color:var(--deep)}
-.bar h2{font-size:1.1rem;font-weight:700;text-align:center;letter-spacing:-.02em}
+#snd{justify-self:end;display:flex;align-items:center;justify-content:center;gap:4px;min-width:64px;min-height:44px;font-weight:700;font-size:.95rem;border-radius:99px;background:var(--deck)}#snd svg{width:20px}#snd .no{display:none}#snd[aria-pressed=false]{background:none;box-shadow:inset 0 0 0 2px var(--deck)}#snd[aria-pressed=false] .no{display:block}
+.bar h2{line-height:1.3;font-size:1.1rem;font-weight:700;text-align:center;letter-spacing:-.02em}
 #back{display:flex;align-items:center;gap:4px;min-height:44px;font-weight:600}#back svg{width:20px}
-#num{text-align:right;font-size:.95rem;font-variant-numeric:tabular-nums}
+.bar div{text-align:center}#num{display:block;font-size:.92rem;line-height:1.3;font-variant-numeric:tabular-nums}
 #table{--w:min(330px,100vw - 64px,(100dvh - 264px)*.7);flex:1;display:grid;place-items:center;width:100%;padding:22px 0 18px}
 #pile{position:relative;width:var(--w);aspect-ratio:5/7}
 #pile:before,#pile:after{content:"";position:absolute;inset:0;border-radius:32px;background:var(--deck);box-shadow:0 0 0 1px #fff6 inset,0 12px 24px -18px var(--deep)}
@@ -93,7 +94,7 @@ dialog[open]{display:grid;grid-template:1fr auto auto 1fr/1fr 1fr;place-items:ce
 </style></head><body><main>
 <section id="home"><div><h1>모임을 위한 <br>질문카드</h1><p>오늘은 어떤 이야기를 나눌까요?</p></div><div id="decks"></div></section>
 <section id="play" hidden>
-<div class="bar"><button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>처음</button><h2 id="dt"></h2><span id="num"></span></div>
+<div class="bar"><button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/></svg>처음</button><div><h2 id="dt"></h2><span id="num"></span></div><button id="snd" aria-label="배경음악"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.500" cy="18" rx="3" ry="2.500" fill="currentColor"/><ellipse cx="16.500" cy="16" rx="3" ry="2.500" fill="currentColor"/><path class="no" d="M3 3l18 18" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg><span id="sndt"></span></button></div>
 <div id="table"><div id="pile"><button id="card"><span id="turn"><span class="face down" id="cover"></span><span class="face front"><span class="who" id="who"></span><span class="q" id="q"></span><span id="peek" style="display:contents"></span></span></span></button><button id="time"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="46" fill="none" stroke="var(--deck)" stroke-width="8"/><circle id="ring" cx="52" cy="52" r="46" fill="none" stroke="var(--deep)" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="100"/></svg><b id="tt"></b><small id="ts"></small></button><div id="boom"></div></div></div>
 <button id="next"></button><div id="sub"><button id="prev">이전 카드</button><button id="whom">누가 할까요?</button></div><p class="sr" id="say" role="status"></p>
 </section></main>
@@ -170,10 +171,22 @@ $('next').onclick=()=>up?move(1):flip(true);
 $('prev').onclick=()=>move(-1);
 $('back').onclick=()=>{location.hash=''};
 
+// 배경음악: 카드를 고르면 그 카드의 곡이 흐른다. 끈 것은 이 기기에 기억한다
+const bgm=new Audio;bgm.loop=true;bgm.preload='none';
+// 저절로 나올 때는 휴대폰의 무음 스위치를 따르고, 단추로 직접 켜면 무음이어도 들려준다
+const sess=t=>{try{navigator.audioSession.type=t}catch{}};sess('ambient');
+function music(){const k=location.hash.slice(1);$('snd').setAttribute('aria-pressed',!save.mute);$('sndt').textContent=save.mute?'끔':'켬';
+ if(!(k in DECK)||save.mute||document.hidden)return bgm.pause();
+ if(bgm.dataset.k!=k){bgm.dataset.k=k;bgm.src=`bgm/${k}.m4a`}
+ if(bgm.paused)bgm.play().catch(()=>{})}
+$('snd').onclick=()=>{if(save.mute)delete save.mute;else save.mute=1;keep();sess(save.mute?'ambient':'playback')};
+// 브라우저는 손이 닿아야 소리를 내 준다. 누를 때마다 확인해서, 막혔거나 전화로 끊긴 곡도 다시 이어진다
+document.addEventListener('click',music);document.addEventListener('visibilitychange',music);
+
 function route(){const k=location.hash.slice(1);const on=k in DECK;$('home').hidden=on;$('play').hidden=!on;
  if(on){document.documentElement.dataset.d=k;d='';deal(k);d=k;up=false;$('dt').textContent=DECK[k][0];$('cover').innerHTML=pat(k)+fig(k)+'<em>눌러서 뒤집기</em>';$('peek').innerHTML=fig(k,true);const p=$('pile');p.classList.add('snap');paint();num();void p.offsetWidth;p.classList.remove('snap')}
  else{delete document.documentElement.dataset.d;stop()}if($('wheel').open)$('wheel').close();
- scrollTo(0,0)}
+ music();scrollTo(0,0)}
 addEventListener('hashchange',route);route();
 }
 </script></body></html>
